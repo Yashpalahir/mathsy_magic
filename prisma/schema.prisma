@@ -1,0 +1,146 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  TUTOR
+  STUDENT
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum Importance {
+  THREE_STAR
+  FOUR_STAR
+  FIVE_STAR
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(STUDENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student Student?
+  tutor   Tutor?
+
+  @@map("users")
+}
+
+model Tutor {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  bio       String?
+  createdAt DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  students Student[]
+
+  @@map("tutors")
+}
+
+model Student {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  tutorId    String?
+  enrolledAt DateTime @default(now())
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tutor         Tutor?         @relation(fields: [tutorId], references: [id], onDelete: SetNull)
+  studentTopics StudentTopic[]
+  attempts      Attempt[]
+
+  @@index([tutorId])
+  @@map("students")
+}
+
+model Chapter {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  order       Int     @default(0)
+
+  topics Topic[]
+
+  @@map("chapters")
+}
+
+model Topic {
+  id        String @id @default(cuid())
+  chapterId String
+  name      String
+  order     Int    @default(0)
+
+  chapter       Chapter        @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  questions     Question[]
+  studentTopics StudentTopic[]
+
+  @@index([chapterId])
+  @@map("topics")
+}
+
+model Question {
+  id            String     @id @default(cuid())
+  topicId       String
+  difficulty    Difficulty @default(EASY)
+  importance    Importance @default(THREE_STAR)
+  questionText  String     @db.Text
+  questionImage String?
+  solutionText  String     @db.Text
+  solutionImage String?
+  options       Json
+  correctAnswer String
+  createdAt     DateTime   @default(now())
+
+  topic    Topic     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  attempts Attempt[]
+
+  @@index([topicId])
+  @@index([difficulty])
+  @@index([topicId, difficulty])
+  @@map("questions")
+}
+
+model StudentTopic {
+  id               String    @id @default(cuid())
+  studentId        String
+  topicId          String
+  completedByTutor Boolean   @default(false)
+  completedAt      DateTime?
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topic   Topic   @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, topicId])
+  @@index([studentId])
+  @@map("student_topics")
+}
+
+model Attempt {
+  id             String   @id @default(cuid())
+  studentId      String
+  questionId     String
+  isCorrect      Boolean
+  selectedAnswer String
+  timestamp      DateTime @default(now())
+
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([questionId])
+  @@index([studentId, timestamp])
+  @@map("attempts")
+}
